@@ -26,5 +26,6 @@ jobs:
       - name: Self-test with networking removed
         run: |
           make build
-          export PHOSPHOR_WATCH_HELPER="$PWD/libexec/install-helper"
+          # The path is fixed at build time, so put the helper where the package does.
+          install -Dm755 libexec/install-helper /usr/libexec/phosphor-watch/install-helper
           unshare -rn ./target/release/phosphor-watch --selftest

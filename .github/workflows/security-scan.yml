@@ -6,7 +6,7 @@ on:
   schedule:
     - cron: "7 9 * * 1"
   push:
-    paths: [".github/workflows/security-scan.yml"]
+    paths: [".github/workflows/security-scan.yml", "osv-scanner.toml", "Cargo.lock"]
   workflow_dispatch:
 
 permissions:
