@@ -1,0 +1,102 @@
+#!/usr/bin/bash -p
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Walter Godowsky
+#
+# The only part of Phosphor Watch that ever runs as root, through pkexec and
+# only after the person has seen these commands and typed their password.
+# It takes one word, a job from the list below, and nothing else: no package
+# names, addresses or options can be passed in.
+#
+#   install-helper --show JOB    print the commands, run nothing (no root)
+#   install-helper JOB           run them
+#
+# Exit codes: 0 done, 1 a command failed, 2 wrong use, 3 not a system this
+# knows, 4 stopped because something unrelated would have been removed.
+set -uo pipefail
+export PATH=/usr/sbin:/usr/bin LC_ALL=C.UTF-8 HOME=/root
+umask 022
+# Watch closing, a logout or a full pipe must never cut dnf off halfway:
+# that leaves a system with half-installed packages.
+trap '' HUP INT TERM PIPE
+
+show=0
+if [ "${1:-}" = --show ]; then show=1; shift; fi
+[ $# -eq 1 ] || { echo "Usage: install-helper [--show] codecs|intel" >&2; exit 2; }
+job=$1
+case "$job" in codecs|intel) ;; *) echo "Unknown job" >&2; exit 2 ;; esac
+
+ID= ID_LIKE=
+. /etc/os-release
+el=$(rpm -E '%{?rhel}' 2>/dev/null)
+case "$el" in
+  [1-9][0-9]) ;;
+  *) echo "Watch can install codecs only on Rocky Linux, RHEL and their relatives, version 10 or newer." >&2; exit 3 ;;
+esac
+
+have() { rpm -q --quiet "$1"; }
+# Straight from each project's own server over https, not through a mirror
+# redirect. The packages that follow are checked against the projects' keys.
+fusion=https://download1.rpmfusion.org
+steps=()
+if ! have epel-release; then
+  if [ "$ID" = rhel ]; then
+    steps+=("dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-$el.noarch.rpm")
+  else
+    steps+=("dnf -y install epel-release")
+  fi
+fi
+have rpmfusion-free-release ||
+  steps+=("dnf -y install $fusion/free/el/rpmfusion-free-release-$el.noarch.rpm")
+if [ "$job" = intel ]; then
+  have rpmfusion-nonfree-release ||
+    steps+=("dnf -y install $fusion/nonfree/el/rpmfusion-nonfree-release-$el.noarch.rpm")
+  want="intel-media-driver"
+else
+  want="gstreamer1-plugin-libav ffmpeg-libs"
+  # Whoever has the ffmpeg command keeps it (Phosphor Convert uses it).
+  if have ffmpeg-free; then want+=" ffmpeg"; fi
+fi
+# --allowerasing: the full FFmpeg libraries take the place of EPEL's cut-down
+# "-free" ones, which can't be installed at the same time.
+last="dnf -y --allowerasing install $want"
+
+if [ $show = 1 ]; then
+  for s in "${steps[@]}" "$last"; do echo "sudo $s"; done
+  exit 0
+fi
+[ "$(id -u)" = 0 ] || { echo "This needs administrator rights" >&2; exit 2; }
+
+# The steps are built above from fixed words, so splitting on spaces is safe.
+set -f
+# The loop keeps reading dnf's output even when nobody is listening any more.
+run() {
+  echo "\$ $*" 2>/dev/null
+  "$@" </dev/null 2>&1 | while IFS= read -r l || [ -n "$l" ]; do printf '%s\n' "$l" 2>/dev/null || :; done
+  return "${PIPESTATUS[0]}"
+}
+for s in "${steps[@]}"; do
+  run $s || { echo "That step failed. Nothing after it was run." >&2; exit 1; }
+done
+
+echo "Checking what would change first"
+plan=$(dnf --assumeno --allowerasing install $want </dev/null 2>&1)
+gone=$(awk '
+  /^(Removing|Removing dependent packages|Removing unused dependencies):/ {r=1; next}
+  /^[^ ]/ {r=0}
+  /^ +replacing / {sub(/\.[^.]*$/, "", $2); print $2; next}
+  r && NF>=5 {print $1}' <<<"$plan" | sort -u)
+odd=$(grep -vE '^(ffmpeg-free|lib(avcodec|avdevice|avfilter|avformat|avutil|postproc|swresample|swscale)-free|)$' <<<"$gone")
+if [ -n "$odd" ]; then
+  echo "Stopped: this would also remove programs that have nothing to do with it:"
+  echo "$odd"
+  echo "Nothing was removed."
+  exit 4
+fi
+[ -z "$gone" ] || { echo "The full version takes the place of:"; echo "$gone"; }
+
+newest() { dnf -q history list 2>/dev/null | awk '$1 ~ /^[0-9]+$/ {print $1; exit}'; }
+before=$(newest)
+run $last || { echo "That step failed." >&2; exit 1; }
+n=$(newest)
+[ "$n" = "$before" ] || echo "Done. To take the last step back: sudo dnf history undo $n"
+exit 0

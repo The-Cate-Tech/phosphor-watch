@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Phosphor Watch</vendor>
+  <vendor_url>https://github.com/The-Cate-Tech/phosphor-watch</vendor_url>
+  <icon_name>io.github.the_cate_tech.PhosphorWatch</icon_name>
+  <action id="io.github.the_cate_tech.PhosphorWatch.install-codecs">
+    <description>Install video codecs</description>
+    <message>Phosphor Watch needs your password to install video codecs</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-watch/install-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">codecs</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorWatch.install-intel">
+    <description>Install Intel's video driver</description>
+    <message>Phosphor Watch needs your password to install Intel's video driver</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-watch/install-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">intel</annotate>
+  </action>
+</policyconfig>

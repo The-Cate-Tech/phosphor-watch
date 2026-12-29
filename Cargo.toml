@@ -1,0 +1,34 @@
+[package]
+name = "phosphor-watch"
+version = "0.2.0"
+edition = "2021"
+authors = ["Dennis Walter Godowsky"]
+license = "GPL-3.0-or-later"
+description = "A simple video and music player for Linux from the Phosphor suite."
+repository = "https://github.com/The-Cate-Tech/phosphor-watch"
+readme = "README.md"
+rust-version = "1.92"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_16"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+gst = { package = "gstreamer", version = "0.25", features = ["v1_24"] }
+gst-pbutils = { package = "gstreamer-pbutils", version = "0.25", features = ["v1_24"] }
+gst-tag = { package = "gstreamer-tag", version = "0.25" }
+gstgtk4 = { package = "gst-plugin-gtk4", version = "0.15", features = ["gtk_v4_16", "dmabuf", "waylandegl", "x11egl", "x11glx"] }
+gstdav1d = { package = "gst-plugin-dav1d", version = "0.15" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# One-line fix for a freeze: third_party/gst-plugin-gtk4/PATCH.md
+[patch.crates-io]
+gst-plugin-gtk4 = { path = "third_party/gst-plugin-gtk4" }

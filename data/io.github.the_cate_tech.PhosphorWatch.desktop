@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Phosphor Watch
+GenericName=Video Player
+Comment=Play videos and music
+Exec=phosphor-watch %F
+Icon=io.github.the_cate_tech.PhosphorWatch
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=video;movie;film;music;player;codec;codecs;subtitles;mkv;mp4;anamorphic;phosphor;
+MimeType=video/mp4;video/x-m4v;video/quicktime;video/x-matroska;video/matroska;video/webm;video/x-msvideo;video/vnd.avi;video/avi;video/mpeg;video/mp2t;video/x-ms-wmv;video/x-ms-asf;video/x-flv;video/ogg;video/x-ogm+ogg;video/x-theora+ogg;video/3gpp;video/3gpp2;video/divx;application/mxf;application/vnd.rn-realmedia;audio/mpeg;audio/mp4;audio/aac;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/x-wav;audio/vnd.wave;audio/x-ms-wma;audio/x-matroska;audio/webm;audio/x-aiff;audio/ac3;audio/vnd.dts;audio/x-wavpack;
+StartupNotify=true
+SingleMainWindow=true
+StartupWMClass=io.github.the_cate_tech.PhosphorWatch

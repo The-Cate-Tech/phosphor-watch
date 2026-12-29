@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: rockylinux/rockylinux:10
+      options: --privileged
+    steps:
+      - name: Dependencies
+        run: |
+          dnf -y install dnf-plugins-core && dnf config-manager --set-enabled crb
+          dnf -y install rust cargo clippy rustfmt gcc make git-core xz tar meson ninja-build nasm util-linux \
+            gtk4-devel libadwaita-devel gstreamer1-devel gstreamer1-plugins-base-devel \
+            gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-plugins-ugly-free
+      - uses: actions/checkout@v4
+      - name: Unit tests and the install helper
+        run: make test
+      - name: Formatting and lint
+        run: |
+          cargo fmt -p phosphor-watch --check
+          bash build-aux/dav1d.sh run cargo clippy -p phosphor-watch --all-targets --locked -- -D warnings
+      - name: Self-test with networking removed
+        run: |
+          make build
+          export PHOSPHOR_WATCH_HELPER="$PWD/libexec/install-helper"
+          unshare -rn ./target/release/phosphor-watch --selftest
