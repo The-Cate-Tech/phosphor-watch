@@ -104,8 +104,58 @@ pub enum Update {
     Ready(String),
 }
 
-/// Asks only the Phosphor repository, only when clicked. Installs nothing.
+/// PackageKit's answer. It is the service behind GNOME Software and KDE Discover and holds the
+/// repository's key, so an ordinary account gets a real answer from it (the suite's rule:
+/// SOFTWARE-MANAGERS.md in The-Cate-Tech/phosphor-packages). `pkcon -p get-updates` exits with 5
+/// when nothing is waiting and lists "Kind  name-version-release.arch (repository)" otherwise.
+/// `None`: it couldn't be asked, so dnf gets the question.
+pub fn read_packagekit(code: Option<i32>, out: &str) -> Option<Update> {
+    match code {
+        Some(5) => Some(Update::Newest),
+        Some(0) => Some(
+            out.split_whitespace()
+                .find_map(|t| {
+                    let v = t.strip_prefix("phosphor-watch-")?;
+                    if !v.starts_with(|c: char| c.is_ascii_digit()) {
+                        return None;
+                    }
+                    let v = v.rsplit(':').next().unwrap_or(v);
+                    Some(Update::Ready(v.split('-').next().unwrap_or(v).to_string()))
+                })
+                .unwrap_or(Update::Newest),
+        ),
+        _ => None,
+    }
+}
+
+/// dnf run by an ordinary account skips a signed repository whose key isn't in that account's
+/// cache, and still exits with 0. That must never read as "the newest".
+pub fn dnf_skipped(err: &str) -> bool {
+    err.contains("GPG") || err.contains("Ignoring repositories")
+}
+
+/// The software manager's updates page: Discover on KDE, GNOME Software elsewhere, whichever
+/// of the two is installed.
+pub fn open_software() -> bool {
+    let gnome: (&str, &[&str]) = ("gnome-software", &["--mode=updates"]);
+    let kde: (&str, &[&str]) = ("plasma-discover", &["--mode", "update"]);
+    let on_kde = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.to_uppercase().contains("KDE"));
+    let order = if on_kde { [kde, gnome] } else { [gnome, kde] };
+    order.iter().any(|(app, args)| std::process::Command::new(app).args(*args).spawn().is_ok())
+}
+
+/// Asks the system's package service, then dnf, only when clicked. Installs nothing.
 pub async fn check_update() -> Result<Update, String> {
+    let pk = [OsStr::new("pkcon"), OsStr::new("-p"), OsStr::new("get-updates")];
+    let launcher = gio::SubprocessLauncher::new(gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_SILENCE);
+    launcher.setenv("LC_ALL", "C", true);
+    if let Ok(p) = launcher.spawn(&pk) {
+        if let Ok((out, _)) = p.communicate_utf8_future(None).await {
+            if let Some(u) = read_packagekit(code(&p), &out.unwrap_or_default()) {
+                return Ok(u);
+            }
+        }
+    }
     let mut last = String::new();
     for only in [&["--disablerepo=*", "--enablerepo=phosphor"][..], &[]] {
         let mut a: Vec<&OsStr> = ["dnf", "-q", "--assumeno", "check-update", "--refresh"].iter().map(OsStr::new).collect();
@@ -114,6 +164,10 @@ pub async fn check_update() -> Result<Update, String> {
         let p = gio::Subprocess::newv(&a, gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE)
             .map_err(|_| "dnf isn't on this system".to_string())?;
         let (out, err) = p.communicate_utf8_future(None).await.map_err(|e| e.to_string())?;
+        let err = err.map(|e| e.to_string());
+        if err.as_deref().is_some_and(dnf_skipped) {
+            return Err("couldn\u{2019}t check from this account. Your software app shows any update".into());
+        }
         match code(&p) {
             Some(0) => return Ok(Update::Newest),
             Some(100) => return Ok(Update::Ready(version_in(&out.unwrap_or_default()))),
@@ -135,6 +189,21 @@ fn version_in(out: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn packagekits_answers_are_understood() {
+        assert_eq!(read_packagekit(Some(5), "There are no updates available at this time.\n"), Some(Update::Newest));
+        assert_eq!(
+            read_packagekit(Some(0), "Results:\nAvailable    phosphor-watch-1:0.9.1-1.el10.x86_64 (phosphor)\n"),
+            Some(Update::Ready("0.9.1".into()))
+        );
+        assert_eq!(read_packagekit(Some(0), "Security bash-5.2-1.el10.x86_64 (baseos)\n"), Some(Update::Newest));
+        assert_eq!(read_packagekit(Some(7), ""), None);
+    }
+    #[test]
+    fn a_repository_dnf_skipped_is_never_the_newest() {
+        assert!(dnf_skipped("Importing GPG key 0xA53D7305:\n"));
+        assert!(!dnf_skipped(""));
+    }
     #[test]
     fn reads_dnfs_answer() {
         assert_eq!(version_in("\nphosphor-watch.x86_64   0.2.0-1.el10   phosphor\n"), "0.2.0");

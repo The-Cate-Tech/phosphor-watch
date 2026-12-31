@@ -1324,7 +1324,7 @@ impl App {
     }
 
     fn check_update(self: &Rc<Self>) {
-        self.toast("Asking the Phosphor repository…");
+        self.toast("Asking your package manager…");
         let me = self.clone();
         glib::spawn_future_local(async move {
             match install::check_update().await {
@@ -1332,16 +1332,13 @@ impl App {
                 Ok(install::Update::Ready(v)) => {
                     let d = adw::AlertDialog::new(
                         Some(&format!("Version {v} is ready")),
-                        Some("Install it from Software, under Updates, or with:\nsudo dnf upgrade phosphor-watch"),
+                        Some("Install it from your software app, under Updates, or with:\nsudo dnf upgrade phosphor-watch"),
                     );
                     d.add_responses(&[("later", "Later"), ("open", "Open Software")]);
                     d.set_response_appearance("open", adw::ResponseAppearance::Suggested);
                     d.set_close_response("later");
-                    if d.choose_future(Some(&me.win)).await == "open" {
-                        let args = [std::ffi::OsStr::new("gnome-software"), std::ffi::OsStr::new("--mode=updates")];
-                        if gio::Subprocess::newv(&args, gio::SubprocessFlags::NONE).is_err() {
-                            me.toast("Software isn't installed. Use the dnf command instead.");
-                        }
+                    if d.choose_future(Some(&me.win)).await == "open" && !install::open_software() {
+                        me.toast("No software app was found. Use the dnf command instead.");
                     }
                 }
                 Err(e) => me.toast(&format!("Couldn't ask: {e}")),
