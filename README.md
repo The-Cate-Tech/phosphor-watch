@@ -87,6 +87,8 @@ Claude, an AI assistant made by Anthropic, writes most of the code and documenta
 to Dennis Godowsky's direction. Commits with significant AI output have an `Assisted-by:` line. What
 was tested and what wasn't is in [docs/TESTING.md](docs/TESTING.md).
 
+The policy for the whole suite: [AI-POLICY.md](AI-POLICY.md).
+
 ## License
 
 GPL-3.0-or-later, © 2026 Dennis Walter Godowsky. The name and icon are covered by
