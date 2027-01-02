@@ -56,6 +56,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.1" date="2027-01-01">
+      <description>
+        <p>Check for updates gives a real answer: it no longer says "the newest" when nobody could look.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-29">
       <description>
         <p>Shows the exact command for each missing codec on your system. Fixes a crash when changing files at another speed, codecs that stayed "missing" after installing them, and moving to the processor when the graphics card can't play a file.</p>

@@ -2,14 +2,16 @@
 # Copyright (C) 2026 Dennis Walter Godowsky
 #
 # RPM for Rocky Linux, RHEL and AlmaLinux 10 and newer. Builds offline:
-#   rpmbuild -ta phosphor-watch-0.2.0-vendored.tar.gz
+#   rpmbuild -ta phosphor-watch-0.2.1-vendored.tar.gz
 
 # The release profile strips the binary, so there is nothing to split off.
+# A package names the computer that built it; this says none.
+%global _buildhost localhost
 %global debug_package %{nil}
 %global app_id io.github.the_cate_tech.PhosphorWatch
 
 Name:           phosphor-watch
-Version:        0.2.0
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        Play videos and music
 # The app is GPL-3.0-or-later; the rest are the Rust crates and dav1d
@@ -87,6 +89,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/%{app_id}.meta
 %{_datadir}/icons/hicolor/*/apps/%{app_id}.*
 
 %changelog
+* Fri Jan 01 2027 Dennis Walter Godowsky <328848235+The-Cate-Tech@users.noreply.github.com> - 0.2.1-1
+- Check for updates gives a real answer
+
 * Tue Dec 29 2026 Dennis Walter Godowsky <328848235+The-Cate-Tech@users.noreply.github.com> - 0.2.0-1
 - Commands for each missing codec, by system, with a picker
 - Fix a crash when changing files at another speed, and codecs that stayed missing

@@ -16,6 +16,7 @@ mod sources;
 mod subs;
 mod theme;
 mod ui;
+mod update_check;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
